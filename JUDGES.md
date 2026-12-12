@@ -14,11 +14,11 @@ during a shop outage: slang, jargon, "just now" and exact deadlines.
 We run the app for you during judging. You only need **Google Chrome**, **two devices** (two laptops, or a
 laptop and a phone), **headphones**, and two people.
 
-**Link:** https://summit-guardian-hebrew-clark.trycloudflare.com
+**Link:** https://predict-moderate-utilize-miss.trycloudflare.com
 (If it does not open, ask us for the current link: it changes whenever we restart it.)
 
-1. Person 1 opens: `https://summit-guardian-hebrew-clark.trycloudflare.com/?role=sifiso&room=judges`
-2. Person 2 opens: `https://summit-guardian-hebrew-clark.trycloudflare.com/?role=milosz&room=judges`
+1. Person 1 opens: `https://predict-moderate-utilize-miss.trycloudflare.com/?role=sifiso&room=judges`
+2. Person 2 opens: `https://predict-moderate-utilize-miss.trycloudflare.com/?role=milosz&room=judges`
    (Or Person 1 clicks **Invite teammate** in the bottom bar and sends the copied link.)
 3. Both click **Join the call** and allow the microphone. Within a few seconds you can hear each other.
 4. Both tick **Context agent** in the bottom bar.

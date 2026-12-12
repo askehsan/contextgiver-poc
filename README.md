@@ -6,6 +6,8 @@ the listener sees a short text message of context, meaning and intent every time
 The same layer could sit on a phone call, a meeting call or an in-person conversation; the browser call is the demo carrier.
 
 ## Run it
+**Judges: start with [JUDGES.md](JUDGES.md)** (short step-by-step guide).
+
 Requires Node 18+.
 
 ```bash

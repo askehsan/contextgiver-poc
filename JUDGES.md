@@ -5,12 +5,12 @@ what the other person *meant* and shows it to the listener: first a one-line hea
 full explanation under **more**. The demo is a South African manager (Sifiso) and a Polish developer (Milosz)
 during a shop outage: slang, jargon, "just now" and exact deadlines.
 
-**Repository:** https://github.com/ehsnaskri/contextgiver-poc
+**Repository:** https://github.com/askehsan/contextgiver-poc
 
 You need **Node 18 or newer**, **git** and **Google Chrome**.
 
 ```bash
-git clone https://github.com/ehsnaskri/contextgiver-poc.git
+git clone https://github.com/askehsan/contextgiver-poc.git
 cd contextgiver-poc
 npm install
 ```

@@ -7,6 +7,35 @@ during a shop outage: slang, jargon, "just now" and exact deadlines.
 
 **Repository:** https://github.com/askehsan/contextgiver-poc
 
+---
+
+## Easiest: use our hosted link (nothing to install)
+
+We run the app for you during judging. You only need **Google Chrome**, **two devices** (two laptops, or a
+laptop and a phone), **headphones**, and two people.
+
+**Link:** https://summit-guardian-hebrew-clark.trycloudflare.com
+(If it does not open, ask us for the current link: it changes whenever we restart it.)
+
+1. Person 1 opens: `https://summit-guardian-hebrew-clark.trycloudflare.com/?role=sifiso&room=judges`
+2. Person 2 opens: `https://summit-guardian-hebrew-clark.trycloudflare.com/?role=milosz&room=judges`
+   (Or Person 1 clicks **Invite teammate** in the bottom bar and sends the copied link.)
+3. Both click **Join the call** and allow the microphone. Within a few seconds you can hear each other.
+4. Both tick **Context agent** in the bottom bar.
+5. Talk. Say the four lines from the table in Option 1 below out loud (Person 1 is Sifiso, Person 2 is Milosz),
+   or improvise: the topic is a crashed web shop. After each line, the *other* person sees a bold one-line
+   headline in about a second, an amber warning when a misread is likely, and the details under **more**.
+6. Optional: tick **Spoken translation** to hear a plain-language spoken version of each line.
+   Milosz can set **I speak: auto** and switch to Polish.
+
+Tips: if each role is already taken, choose another room name, for example `&room=judges2`
+(both people must use the same one). Only one browser per role per room: a second one takes over.
+**Transcript** in the bottom bar shows everything that happened.
+
+---
+
+## Run it yourself
+
 You need **Node 18 or newer**, **git** and **Google Chrome**.
 
 ```bash
@@ -15,9 +44,7 @@ cd contextgiver-poc
 npm install
 ```
 
----
-
-## Option 1: Quick look (2 minutes, no API keys, no microphone)
+### Option 1: Quick look (2 minutes, no API keys, no microphone)
 
 Runs with scripted agent answers, so nothing is sent to any AI service.
 
@@ -44,7 +71,7 @@ Option 1 only knows these scripted lines.
 
 ---
 
-## Option 2: Live voice call (real AI, two devices)
+### Option 2: Live voice call (real AI, two devices)
 
 1. Copy `.env.example` to `.env` and fill in:
    - `ANTHROPIC_API_KEY`: Claude, the context agents
@@ -72,7 +99,7 @@ and what each listener was shown.
 
 ---
 
-## Automated check
+### Automated check
 
 ```bash
 npm test

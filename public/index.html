@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextGiver</title>
+<style>
+  :root { --bg:#f5f8fa; --card:#ffffff; --line:#dae1e7; --text:#0f1114; --mute:#5b6b7b; --blue:#0056d2; --blue-d:#00419e; --blue-l:#e8f0fe; --green:#0b7a4b; --green-l:#e6f6ee; --amber:#8a5300; --amber-l:#fff4e0; --amber-b:#f2c879; --red:#c62828; --red-l:#fdecea; --r:12px; --shadow:0 1px 2px rgba(15,17,20,.06), 0 4px 14px rgba(15,17,20,.05); }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; height:100vh; display:flex; flex-direction:column; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  a { color:var(--blue); text-decoration:none; } a:hover { text-decoration:underline; }
+
+  /* header */
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:10px 24px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .logo { display:flex; align-items:center; gap:9px; margin-right:8px; }
+  .logo i { width:30px; height:30px; border-radius:9px; background:var(--blue); color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700; }
+  .logo h1 { margin:0; font-size:18px; font-weight:700; letter-spacing:-.2px; }
+  .pill { font-size:12.5px; padding:4px 11px; border-radius:99px; border:1px solid var(--line); background:#fff; color:var(--mute); white-space:nowrap; }
+  .pill.on { color:var(--green); border-color:#9fd8bd; background:var(--green-l); }
+  .pill.bad { color:var(--red); border-color:#f1b5b1; background:var(--red-l); }
+  .vu { width:90px; height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .vu i { display:block; height:100%; width:0; background:var(--blue); transition:width .05s; }
+  .hr { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  #status { color:var(--mute); font-size:13px; max-width:340px; text-align:right; }
+
+  /* meeting bar */
+  #briefbar { padding:12px 24px 0; display:flex; gap:12px; align-items:center; }
+  #briefbar label { font-size:12px; font-weight:600; color:var(--blue); background:var(--blue-l); padding:4px 10px; border-radius:99px; white-space:nowrap; }
+  #brief { flex:1; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:var(--r); padding:9px 13px; font:inherit; font-size:14px; }
+  #brief:focus, #text:focus, #askin:focus { outline:2px solid var(--blue); outline-offset:-1px; border-color:var(--blue); }
+
+  /* layout */
+  main { flex:1; display:grid; grid-template-columns: minmax(0,1.5fr) minmax(320px,1fr); gap:16px; padding:16px 24px; min-height:0; }
+  section { display:flex; flex-direction:column; min-height:0; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+  section h2 { margin:0; padding:13px 18px; font-size:15px; font-weight:700; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:baseline; }
+  section h2 small { font-weight:400; color:var(--mute); font-size:13px; }
+  .feed { flex:1; overflow-y:auto; padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
+  #feed:empty::before { content:"No lines yet. Speak, or type a line below."; color:var(--mute); margin:auto; }
+  #agents:empty::before { content:"Both people switch on the Context agent to see the two agents work."; color:var(--mute); margin:auto; text-align:center; max-width:260px; }
+
+  /* call lines */
+  .line { max-width:90%; }
+  .line.me { align-self:flex-end; }
+  .who { font-size:12px; font-weight:600; color:var(--mute); margin-bottom:4px; }
+  .me .who { text-align:right; }
+  .words { padding:10px 14px; border-radius:14px 14px 14px 4px; background:#eef2f5; }
+  .me .words { background:var(--blue); color:#fff; border-radius:14px 14px 4px 14px; }
+  .ctx { margin-top:8px; padding:12px 14px; border-radius:var(--r); background:var(--blue-l); border:1px solid #c5d8fb; border-left:4px solid var(--blue); font-size:14.5px; }
+  .ctx .ctxh { font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--blue); margin-bottom:4px; }
+  .ctx.pending { background:#f7f9fb; border:1px dashed var(--line); border-left:4px solid var(--line); color:var(--mute); font-size:13px; }
+  .ctx.flag { background:var(--amber-l); border-color:var(--amber-b); border-left-color:#e08a00; }
+  .ctx.flag .ctxh { color:var(--amber); }
+  .ctx .meta { font-size:12px; color:var(--mute); margin-top:6px; }
+  .ctx .heads { margin-top:8px; padding:7px 10px; border-radius:8px; background:#fff; border:1px solid var(--amber-b); color:var(--amber); font-size:13.5px; }
+  .ctx .heads b { font-weight:700; }
+  .ctx .chip { margin-top:8px; font-size:12.5px; color:var(--mute); }
+  .ctx .chip b { color:var(--text); font-weight:600; }
+  .ctx.quick .hl { font-size:17px; font-weight:600; line-height:1.35; color:var(--text); }
+  .ctx.quick .hu { margin-top:4px; font-size:14px; font-weight:600; color:var(--amber); }
+  .ctx .corr { margin-bottom:6px; font-size:15px; font-weight:600; color:var(--amber); }
+  .ctx details.more { margin-top:6px; font-size:13.5px; color:var(--mute); }
+  .ctx details.more summary { cursor:pointer; font-size:12px; color:var(--blue); }
+  .ctx details.more[open] { color:var(--text); }
+  .landed { margin-top:5px; font-size:12.5px; color:var(--mute); text-align:right; }
+  .landed.flag { color:var(--amber); }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+
+  /* buttons and controls */
+  button.btn, .row button { background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 13px; font-size:13.5px; font-weight:600; }
+  button.btn:hover, .row button:hover { border-color:var(--blue); color:var(--blue); }
+  button.primary { background:var(--blue); border:1px solid var(--blue); color:#fff; padding:12px 26px; font-size:16px; font-weight:600; border-radius:8px; }
+  button.primary:hover { background:var(--blue-d); color:#fff; }
+  .sw { display:flex; align-items:center; gap:9px; padding:6px 14px 6px 8px; border:1px solid var(--line); border-radius:99px; background:#fff; cursor:pointer; user-select:none; font-size:13.5px; font-weight:600; }
+  .sw input { position:absolute; opacity:0; width:1px; height:1px; }
+  .trk { width:34px; height:20px; border-radius:10px; background:#b7c3cd; position:relative; transition:background .2s; flex:none; }
+  .trk::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .2s; }
+  .sw input:checked + .trk { background:var(--blue); }
+  .sw input:checked + .trk::after { transform:translateX(14px); }
+  .sw input:focus-visible + .trk { outline:2px solid var(--text); outline-offset:2px; }
+  .sw.soft { font-weight:500; color:var(--mute); }
+  select#lang { background:#fff; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; font-size:13.5px; }
+
+  /* agents */
+  .agent { font-size:13.5px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+  .agent .k { font-size:11.5px; font-weight:700; color:var(--blue); margin-bottom:2px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .agent .k em { font-style:normal; font-weight:600; background:var(--blue-l); color:var(--blue); padding:1px 8px; border-radius:99px; font-size:11px; }
+  .agent.escalate { border-color:var(--amber-b); background:var(--amber-l); } .agent.escalate .k, .agent.escalate .k em { color:var(--amber); } .agent.escalate .k em { background:#fff; }
+  .agent.context { background:var(--green-l); border-color:#9fd8bd; } .agent.context .k, .agent.context .k em { color:var(--green); } .agent.context .k em { background:#fff; }
+  .agent.brief, .agent.intro { background:#f7f9fb; } .agent.brief .k, .agent.intro .k { color:var(--mute); } .agent.brief .k em, .agent.intro .k em { background:#e9eef2; color:var(--mute); }
+  .conf { margin-left:auto; font-size:11.5px; color:var(--mute); font-weight:500; }
+  #side { border-top:1px solid var(--line); padding:12px 18px; max-height:36%; overflow-y:auto; font-size:13.5px; background:#fbfcfd; }
+  #side summary { cursor:pointer; font-weight:600; }
+  #side h3 { margin:12px 0 4px; font-size:12px; font-weight:700; color:var(--mute); }
+  #side ul { margin:4px 0 0; padding:0; list-style:none; }
+  #side li { margin:0 0 4px; }
+  #side ul.mem li { margin-left:16px; list-style:disc; color:var(--text); }
+  .tag { display:inline-block; font-size:11px; font-weight:600; padding:0 8px; border-radius:99px; margin-right:6px; }
+  .tag.shared { background:var(--green-l); color:var(--green); } .tag.private { background:#eceff2; color:var(--mute); }
+
+  /* footer */
+  footer { background:var(--card); border-top:1px solid var(--line); padding:12px 24px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  #text { flex:1; min-width:200px; background:#fff; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; }
+  #ask { display:none; margin:0 18px 14px; padding:14px; border:1px solid var(--amber-b); border-radius:var(--r); background:var(--amber-l); }
+  #ask input { flex:1; min-width:160px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; }
+
+  /* overlays */
+  .overlay { position:fixed; inset:0; background:var(--bg); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:5; text-align:center; padding:20px; gap:14px; }
+  .overlay .card { background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); padding:30px 34px; max-width:520px; display:flex; flex-direction:column; gap:14px; align-items:center; }
+  .overlay h1 { margin:0; font-size:26px; letter-spacing:-.3px; }
+  .overlay p { margin:0; color:var(--mute); }
+  .who-btns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .who-btns button { background:#fff; border:2px solid var(--line); border-radius:14px; padding:16px 22px; min-width:190px; text-align:left; }
+  .who-btns button:hover { border-color:var(--blue); background:var(--blue-l); }
+  .who-btns b { display:block; font-size:17px; } .who-btns span { color:var(--mute); font-size:13px; }
+
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } #status { display:none; } }
+</style>
+</head>
+<body>
+<div class="overlay" id="pick">
+  <div class="card">
+    <div class="logo"><i>C</i><h1>ContextGiver</h1></div>
+    <p>Who are you in this call?</p>
+    <div class="who-btns">
+      <button onclick="go('sifiso')"><b>I am Sifiso</b><span>Customer service, Johannesburg</span></button>
+      <button onclick="go('milosz')"><b>I am Milosz</b><span>IT, Krakow</span></button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="join">
+  <div class="card">
+    <div class="logo"><i>C</i><h1>ContextGiver</h1></div>
+    <p>A normal call. Switch your context agent on and, in the background, your agent and the other person's agent work out what each line really means and show it to you as text. Use headphones.</p>
+    <button class="primary" id="joinbtn">Join the call</button>
+    <p id="joinnote" style="font-size:13px"></p>
+  </div>
+</div>
+
+<header>
+  <div class="logo"><i>C</i><h1>ContextGiver</h1></div>
+  <span class="pill" id="me">–</span>
+  <span class="pill" id="peer">other: offline</span>
+  <span class="pill" id="callstate">call: not started</span>
+  <span class="pill" id="agpill">agents: off</span>
+  <span class="pill" id="mode"></span>
+  <span class="vu" title="your microphone"><i id="vu"></i></span>
+  <div class="hr">
+    <span id="status">connecting…</span>
+    <button class="btn" id="invite" title="Copy a link your teammate can open to join as the other person">Invite teammate</button>
+    <a id="tlink" href="#" target="_blank">Transcript</a>
+    <a id="tdl" href="#" style="color:var(--mute)">Download</a>
+  </div>
+</header>
+<div id="briefbar">
+  <label for="brief">Meeting</label>
+  <input id="brief" placeholder="What is this meeting about? (shared with both agents)">
+</div>
+
+<main>
+  <section>
+    <h2>The call <small>what you say and hear</small></h2>
+    <div class="feed" id="feed"></div>
+    <div id="ask">
+      <div id="askq" style="margin-bottom:8px;font-weight:600"></div>
+      <div class="row" style="margin-top:0">
+        <input id="askin" placeholder="Your agent needs one fact from you. Type your answer">
+        <button class="primary" style="padding:8px 18px;font-size:14px" onclick="sendAnswer()">Send</button>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Your agent <small>working in the background</small></h2>
+    <div class="feed" id="agents"></div>
+    <div id="side"></div>
+  </section>
+</main>
+
+<footer>
+  <button class="btn" id="mute">Mute</button>
+  <label class="sw" title="Both people switch their agent on to start the context layer"><input type="checkbox" id="agtoggle"><span class="trk"></span>Context agent</label>
+  <label class="sw soft" title="Needs the context agent: you hear the other person's words as a plain, translated spoken version"><input type="checkbox" id="dub"><span class="trk"></span>Spoken translation</label>
+  <select id="lang" title="Language you speak. Auto-detect often guesses wrong on short clips"><option value="eng">I speak: English</option><option value="pol">I speak: Polish</option><option value="">I speak: auto</option></select>
+  <input id="text" placeholder="…or type a line instead of speaking, press Enter">
+  <button class="btn" onclick="resetRoom()">Reset room</button>
+</footer>
+<audio id="remote" autoplay></audio>
+
+<script>
+const params = new URLSearchParams(location.search);
+const role = params.get('role');
+const room = params.get('room') || 'demo';
+let VOICE = params.get('voice') === 'clips' ? 'clips' : 'live'; // 'clips' = fallback if the peer-to-peer call fails
+function go(r) { params.set('role', r); location.search = params.toString(); }
+if (!role) { document.getElementById('pick').style.display = 'flex'; throw new Error('pick a role'); }
+
+const $ = (id) => document.getElementById(id);
+const feed = $('feed'), agents = $('agents');
+let ws, pendingAsk = null, myName = role, peerRole = null, agentsOn = false;
+$('agtoggle').checked = params.get('agents') === '1';
+const lines = new Map(); // id -> { holder, ctxEl, landedEl }
+
+function add(el, host = feed) { host.appendChild(el); host.scrollTop = host.scrollHeight; return el; }
+function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function playB64(b64, mime = 'audio/mpeg') { if (!b64) return; new Audio(`data:${mime};base64,${b64}`).play().catch(() => {}); }
+const pct = (c) => (c == null ? '' : Math.round(c * 100) + '%');
+const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+// Diagnostics: reported to the server log so a call can be debugged live.
+const diagQ = [];
+const diag = (t) => { const m = { type: 'diag', text: t }; if (ws && ws.readyState === 1) send(m); else diagQ.push(m); };
+window.addEventListener('error', (e) => diag('JS error: ' + e.message + ' @' + e.lineno));
+window.addEventListener('unhandledrejection', (e) => diag('Unhandled: ' + (e.reason && (e.reason.name + ': ' + e.reason.message) || e.reason)));
+
+/* ---------- websocket ---------- */
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/?room=${encodeURIComponent(room)}&role=${role}`);
+  ws.onopen = () => { $('status').textContent = 'connected'; diagQ.splice(0).forEach(send); diag(`page open: ${location.protocol}//${location.host} secure=${window.isSecureContext} mediaDevices=${!!navigator.mediaDevices} voice=${VOICE} | ${navigator.userAgent}`); send({ type: 'prefs', dub: $('dub').checked, agents: $('agtoggle').checked }); if (localStream) send({ type: 'ready' }); };
+  ws.onclose = (e) => {
+    if (e.code === 4000) { teardownCall(); $('status').textContent = `Another browser joined as ${myName || role}, so this tab was disconnected. Close one of them, or reload this tab to take over.`; return; }
+    $('status').textContent = 'disconnected, retrying…'; setTimeout(connect, 1500);
+  };
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+}
+
+function handle(m) {
+  switch (m.type) {
+    case 'hello': {
+      myName = m.name; peerRole = m.peer.role;
+      $('me').textContent = `you: ${m.name}`;
+      $('mode').textContent = (m.mock ? 'MOCK' : 'live') + (m.tts ? ' · dubbing available' : ' · no voice key');
+      $('brief').value = m.brief;
+      const side = $('side'); side.innerHTML = '';
+      const d = mk('details'); d.appendChild(mk('summary', '', 'Your profile: what your agent knows, and what it shares'));
+      const ul = mk('ul');
+      for (const [k, v] of Object.entries(m.profile)) {
+        const shared = m.share.includes(k);
+        const li = mk('li'); li.appendChild(mk('span', 'tag ' + (shared ? 'shared' : 'private'), shared ? 'shared' : 'private')); const kk = mk('b', '', k + ': '); li.appendChild(kk); li.appendChild(document.createTextNode(v)); ul.appendChild(li);
+      }
+      d.appendChild(ul); side.appendChild(d); side.appendChild(mk('div', '', '')).id = 'memory';
+      $('joinnote').textContent = m.mock ? 'Mock mode: type lines in the text box; no microphone needed.' : '';
+      break;
+    }
+    case 'brief': $('brief').value = m.text; break;
+    case 'agents_state': {
+      const mine = m[role], theirs = peerRole ? m[peerRole] : false;
+      agentsOn = m.active;
+      $('agpill').textContent = m.active ? 'agents: on' : mine ? 'agents: waiting for the other person' : 'agents: off';
+      $('agpill').className = 'pill' + (m.active ? ' on' : '');
+      if (!m.active && !agents.children.length) { agents.dataset.hint = '1'; }
+      break;
+    }
+    case 'presence':
+      $('peer').textContent = m.online.length > 1 ? 'other: online' : 'other: offline';
+      $('peer').classList.toggle('on', m.online.length > 1);
+      if (m.online.length < 2) teardownCall();
+      break;
+    case 'status': $('status').textContent = m.text; break;
+    case 'error': $('status').textContent = 'Error: ' + m.text; add(mk('div', 'agent escalate', 'Error: ' + m.text), agents); break;
+    case 'reset': feed.innerHTML = ''; agents.innerHTML = ''; lines.clear(); if ($('memory')) $('memory').innerHTML = ''; break;
+
+    case 'transcript': { // what I said (my own call audio goes straight to the other person)
+      const line = mk('div', 'line me');
+      line.appendChild(mk('div', 'who', 'You'));
+      line.appendChild(mk('div', 'words', m.text));
+      const landed = mk('div', 'landed', 'agents are checking how it will land…');
+      if (m.agents) line.appendChild(landed);
+      add(line); lines.set(m.id, { landedEl: landed }); break;
+    }
+    case 'landed': {
+      const l = lines.get(m.id); if (!l || !l.landedEl.isConnected) break;
+      l.landedEl.textContent = m.note ? 'Your agent: ' + m.note : 'Your agent: this should land as you meant it. ' + pct(m.confidence);
+      l.landedEl.classList.toggle('flag', !!m.flag); break;
+    }
+    case 'heard': { // what the other person said: I hear it live; the context message follows
+      const line = mk('div', 'line');
+      line.appendChild(mk('div', 'who', m.name));
+      line.appendChild(mk('div', 'words', m.text));
+      const ctx = mk('div', 'ctx pending', 'your agent is working out what this means…');
+      if (m.agents) line.appendChild(ctx);
+      add(line); lines.set(m.id, { ctxEl: ctx });
+      if (m.audio) playB64(m.audio, m.mime || 'audio/webm'); // clip-relay fallback only
+      break;
+    }
+    case 'headline': { // the quick cue: one glanceable line, within seconds
+      const l = lines.get(m.id); if (!l || !l.ctxEl) break;
+      const c = l.ctxEl; c.className = 'ctx quick' + (m.flag ? ' flag' : ''); c.innerHTML = '';
+      c.appendChild(mk('div', 'hl', m.headline));
+      if (m.heads_up) c.appendChild(mk('div', 'hu', '⚠ ' + m.heads_up));
+      l.morePending = mk('div', 'meta', 'details coming…'); c.appendChild(l.morePending);
+      l.quick = true; feed.scrollTop = feed.scrollHeight; break;
+    }
+    case 'context': {
+      const l = lines.get(m.id); if (!l || !l.ctxEl) break;
+      let c = l.ctxEl;
+      if (l.quick) { // headline already shown: details fold away, a correction stands out
+        if (l.morePending) l.morePending.remove();
+        if (m.correction) { const k = mk('div', 'corr'); k.innerHTML = '<b>Update</b> ' + esc(m.correction); c.insertBefore(k, c.firstChild); c.classList.add('flag'); }
+        const d = mk('details', 'more'); d.appendChild(mk('summary', '', 'more')); c.appendChild(d); c = d;
+      } else { c.className = 'ctx' + (m.flag ? ' flag' : ''); c.innerHTML = ''; c.appendChild(mk('div', 'ctxh', 'Context from your agent')); }
+      c.appendChild(mk('div', '', m.meaning));
+      if (m.heads_up) { const h = mk('div', 'heads'); h.innerHTML = '<b>Heads-up</b> ' + esc(m.heads_up); c.appendChild(h); }
+      if (m.chip) { const ch = mk('div', 'chip'); ch.innerHTML = '<b>said</b> ' + esc(m.chip.said) + ' &nbsp;→&nbsp; <b>meant</b> ' + esc(m.chip.meant); c.appendChild(ch); }
+      c.appendChild(mk('div', 'meta', `tone: ${m.tone} · confidence ${pct(m.confidence)}`));
+      if (m.translation && $('dub').checked) {
+        const row = mk('div', 'row'); const tr = mk('div', 'meta', ''); tr.style.display = 'none';
+        const b = mk('button', '', 'Spoken version'); b.onclick = () => { tr.textContent = m.translation; tr.style.display = tr.style.display === 'none' ? 'block' : 'none'; };
+        row.appendChild(b);
+        if (m.audio) { const p = mk('button', '', '▶ dubbed'); p.onclick = () => playB64(m.audio); row.appendChild(p); }
+        const box = l.quick ? l.ctxEl : c; // keep the spoken-version buttons visible, not under "more"
+        box.appendChild(row); box.appendChild(tr);
+      }
+      if (m.audio) playB64(m.audio);
+      feed.scrollTop = feed.scrollHeight; break;
+    }
+    case 'context_update': { // the speaker answered their agent's question after the context went out
+      const l = lines.get(m.id); if (!l || !l.ctxEl) break;
+      const u = mk('div', 'heads'); u.innerHTML = '<b>Update</b> ' + esc(`${m.name} answered "${m.question}": ${m.answer}`);
+      l.ctxEl.appendChild(u); feed.scrollTop = feed.scrollHeight; break;
+    }
+    case 'ctx_skip': { // short reply or a piece merged into the next line: no context of its own
+      const l = lines.get(m.id); if (!l || !l.ctxEl) break;
+      l.ctxEl.className = 'meta'; l.ctxEl.textContent = 'your agent: ' + (m.note || 'no context needed');
+      break;
+    }
+    case 'agent_msg': {
+      const d = mk('div', 'agent ' + m.kind);
+      const k = mk('div', 'k', `${nm(m.from)} → ${nm(m.to)}`);
+      k.appendChild(mk('em', '', m.kind.replace('_', ' ')));
+      if (m.confidence != null) k.appendChild(mk('span', 'conf', pct(m.confidence)));
+      d.appendChild(k); d.appendChild(mk('div', '', m.text)); add(d, agents); break;
+    }
+    case 'ask_human':
+      pendingAsk = m.id; $('askq').textContent = m.question; $('ask').style.display = 'block'; $('askin').focus(); break;
+    case 'ask_expired': if (pendingAsk === m.id) { pendingAsk = null; $('ask').style.display = 'none'; } break;
+    case 'memory': {
+      const box = $('memory'); if (!box) break; box.innerHTML = '';
+      for (const r of ['sifiso', 'milosz']) {
+        box.appendChild(mk('h3', '', `${cap(r)}'s agent has learned`));
+        const ul = mk('ul', 'mem'); (m.memory[r].length ? m.memory[r] : ['(nothing yet)']).forEach((x) => ul.appendChild(mk('li', '', x))); box.appendChild(ul);
+      }
+      break;
+    }
+    case 'peer_ready': peerReady = true; diag(`got peer_ready (haveMic=${!!localStream} pc=${!!pc})`); maybeCall(); break;
+    case 'peer_left': peerReady = false; teardownCall(); break;
+    case 'rtc': onRtc(m.data); break;
+  }
+}
+const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
+function nm(x) { x = String(x); if (x === 'room') return 'Meeting room'; if (x === 'both') return 'both agents'; if (x.startsWith('agent_')) return cap(x.slice(6)) + "'s agent"; return cap(x); }
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ---------- typed lines, brief, answers, prefs ---------- */
+function sendAnswer() {
+  const t = $('askin').value.trim(); if (!t || !pendingAsk) return;
+  send({ type: 'human_answer', id: pendingAsk, text: t });
+  pendingAsk = null; $('ask').style.display = 'none'; $('askin').value = '';
+}
+$('askin').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAnswer(); });
+$('text').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.value.trim()) { send({ type: 'text', text: e.target.value.trim() }); e.target.value = ''; }
+});
+$('brief').addEventListener('change', (e) => send({ type: 'brief', text: e.target.value }));
+$('dub').addEventListener('change', (e) => send({ type: 'prefs', dub: e.target.checked }));
+$('agtoggle').addEventListener('change', (e) => send({ type: 'prefs', agents: e.target.checked }));
+const tq = () => `room=${encodeURIComponent(room)}`;
+$('tlink').href = `/transcript?${tq()}`;
+$('tdl').href = `/transcript?${tq()}&download=1`;
+$('invite').onclick = async () => {
+  if (!peerRole) return;
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) { $('status').textContent = 'Open this page through your tunnel (https) link first, then copy the invite so it works on another device.'; return; }
+  const u = new URL(location.href); u.search = ''; u.searchParams.set('role', peerRole); u.searchParams.set('room', room);
+  try { await navigator.clipboard.writeText(u.toString()); $('status').textContent = `Invite link for ${peerRole} copied. Send it to your teammate.`; }
+  catch { prompt('Send this link to your teammate:', u.toString()); }
+};
+function resetRoom() { send({ type: 'reset' }); }
+
+/* ---------- the call: peer-to-peer audio ---------- */
+let localStream = null, pc = null, peerReady = false, muted = false, queuedRtc = [], pendingCand = [];
+let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+// STUN + TURN relay from the server (/ice). ?relay=1 forces the relay, to test that TURN works.
+async function loadIce() {
+  try {
+    const j = await (await fetch('/ice', { cache: 'no-store' })).json();
+    ICE = { iceServers: j.iceServers };
+    if (params.get('relay') === '1') ICE.iceTransportPolicy = 'relay';
+    diag(`ICE config: turn=${j.turn}${ICE.iceTransportPolicy ? ' (relay forced)' : ''}`);
+  } catch (e) { diag('ICE config fetch failed, STUN only: ' + e.message); }
+}
+async function logRoute() { // which path the audio took: host/srflx = direct, relay = through TURN
+  try {
+    const st = await pc.getStats(); let pair;
+    st.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+    if (!pair) st.forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+    const l = pair && st.get(pair.localCandidateId), rm = pair && st.get(pair.remoteCandidateId);
+    diag(`connected via ${l ? l.candidateType + '/' + (l.relayProtocol || l.protocol) : '?'} -> ${rm ? rm.candidateType : '?'}`);
+  } catch {}
+}
+const setCall = (t, cls) => { diag('call state: ' + t); $('callstate').textContent = 'call: ' + t; $('callstate').className = 'pill' + (cls ? ' ' + cls : ''); };
+
+async function joinCall() {
+  await loadIce(); // before the mic, so an incoming offer never meets a STUN-only connection
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    diag('mic OK: ' + localStream.getAudioTracks().map((t) => t.label).join(', '));
+  } catch (e) {
+    diag('MIC FAILED: ' + (e && (e.name + ': ' + e.message)) + ` (secure=${window.isSecureContext})`);
+    // No microphone (blocked, or plain http on another device): continue with the text box only.
+    $('status').textContent = 'No microphone: typing only. Use http://localhost or an https link for voice.';
+  }
+  $('join').style.display = 'none';
+  if (localStream) startVAD();
+  send({ type: 'ready' });
+  for (const d of queuedRtc.splice(0)) await onRtc(d);
+  maybeCall();
+}
+function ensurePc() {
+  if (pc) return pc;
+  pc = new RTCPeerConnection(ICE);
+  if (localStream) localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+  pc.ontrack = (e) => { diag('remote audio track received'); $('remote').srcObject = e.streams[0]; $('remote').play().then(() => diag('remote audio playing')).catch((err) => diag('REMOTE AUDIO PLAY BLOCKED: ' + err.name + ' ' + err.message)); };
+  pc.onicecandidate = (e) => { if (e.candidate) { send({ type: 'rtc', data: { candidate: e.candidate } }); diag('local ICE: ' + e.candidate.type + ' ' + e.candidate.protocol); } else diag('ICE gathering done'); };
+  pc.oniceconnectionstatechange = () => diag('ICE state: ' + pc.iceConnectionState);
+  pc.onicecandidateerror = (e) => diag('ICE candidate error: ' + e.errorCode + ' ' + e.errorText + ' ' + e.url);
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    setCall(s === 'connected' ? 'connected' : s, s === 'connected' ? 'on' : (s === 'failed' ? 'bad' : ''));
+    if (s === 'connected') logRoute();
+    if (s === 'failed') fallbackToClips();
+  };
+  return pc;
+}
+async function maybeCall() {
+  if (VOICE !== 'live' || role !== 'sifiso' || !localStream || !peerReady || pc) return; // Sifiso makes the offer
+  ensurePc();
+  setTimeout(() => { if (pc && pc.connectionState !== 'connected') fallbackToClips(); }, 15000); // TURN can take a few seconds longer
+  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  send({ type: 'rtc', data: { sdp: pc.localDescription } });
+  setCall('connecting…');
+}
+async function onRtc(d) {
+  if (VOICE !== 'live') return;
+  if (!localStream) { queuedRtc.push(d); return; }
+  const p = ensurePc();
+  if (d.sdp) {
+    await p.setRemoteDescription(d.sdp);
+    for (const c of pendingCand.splice(0)) { try { await p.addIceCandidate(c); } catch {} }
+    if (d.sdp.type === 'offer') {
+      const a = await p.createAnswer(); await p.setLocalDescription(a);
+      send({ type: 'rtc', data: { sdp: p.localDescription } });
+    }
+  } else if (d.candidate) {
+    if (p.remoteDescription) { try { await p.addIceCandidate(d.candidate); } catch {} } else pendingCand.push(d.candidate);
+  }
+}
+function fallbackToClips() {
+  if (VOICE === 'clips') return;
+  VOICE = 'clips';
+  if (pc) { pc.close(); pc = null; }
+  setCall('live link failed: voice sent as clips', 'bad');
+  $('status').textContent = 'Live audio could not connect (network). Using the fallback: each line arrives as a short clip. Both sides switch automatically.';
+}
+function teardownCall() { if (pc) { pc.close(); pc = null; } pendingCand = []; $('remote').srcObject = null; setCall('not connected'); }
+
+$('mute').onclick = () => {
+  muted = !muted; $('mute').textContent = muted ? 'Unmute' : 'Mute';
+  if (localStream) localStream.getAudioTracks().forEach((t) => (t.enabled = !muted));
+};
+
+/* ---------- listening for utterances (so the agents get a transcript) ---------- */
+function startVAD() {
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = ac.createMediaStreamSource(localStream);
+  const an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let rec = null, chunks = [], started = 0, lastVoice = 0;
+  const TH = 0.02, SILENCE = 1500, MIN = 600, MAX = 20000;
+  const finish = () => {
+    if (!rec) return; const r = rec; rec = null;
+    r.onstop = async () => {
+      const blob = new Blob(chunks, { type: r.mimeType });
+      if (Date.now() - started < MIN || blob.size < 3000) { diag(`utterance dropped as too short (${Date.now() - started}ms, ${blob.size}B)`); return; }
+      const data = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.readAsDataURL(blob); });
+      send({ type: 'audio', data, mime: blob.type, relay: VOICE === 'clips', lang: $('lang').value });
+    };
+    r.stop();
+  };
+  setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length);
+    $('vu').style.width = Math.min(100, rms * 600) + '%';
+    const now = Date.now();
+    if (!muted && rms > TH) {
+      lastVoice = now;
+      if (!rec) { chunks = []; rec = new MediaRecorder(localStream); rec.ondataavailable = (e) => chunks.push(e.data); rec.start(); started = now; }
+    }
+    if (rec && (now - lastVoice > SILENCE || now - started > MAX)) finish();
+  }, 50);
+}
+
+$('joinbtn').onclick = joinCall;
+connect();
+$('join').style.display = 'flex';
+</script>
+</body>
+</html>
